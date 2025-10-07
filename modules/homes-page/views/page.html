@@ -1,0 +1,347 @@
+{% extends "layout.html" %}
+
+{% block main %}
+<div class="home-container">
+  <div class="header">
+    <h1>📁 Mes Dossiers</h1>
+    <p>Cliquez sur un dossier pour voir ses présentations</p>
+  </div>
+
+  <div class="folders-grid" id="folders-container">
+    <div class="loading">Chargement...</div>
+  </div>
+</div>
+
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f7fa;
+  }
+
+  .home-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .header h1 {
+    font-size: 2.5em;
+    color: #2c3e50;
+    margin-bottom: 10px;
+  }
+
+  .header p {
+    color: #7f8c8d;
+    font-size: 1.1em;
+  }
+
+  .folders-grid, .presentations-grid, .slides-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 24px;
+    margin-top: 20px;
+  }
+
+  .card {
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: 2px solid transparent;
+  }
+
+  .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+    border-color: #3498db;
+  }
+
+  .card-icon {
+    font-size: 3em;
+    margin-bottom: 12px;
+  }
+
+  .card h2 {
+    color: #2c3e50;
+    font-size: 1.4em;
+    margin-bottom: 8px;
+  }
+
+  .card p {
+    color: #7f8c8d;
+    line-height: 1.6;
+  }
+
+  .card .count {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 6px 12px;
+    background: #ecf0f1;
+    border-radius: 20px;
+    font-size: 0.9em;
+    color: #34495e;
+    font-weight: 500;
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+  }
+
+  .breadcrumb-item {
+    color: #3498db;
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+  }
+
+  .breadcrumb-item:hover {
+    color: #2980b9;
+    text-decoration: underline;
+  }
+
+  .breadcrumb-item.active {
+    color: #2c3e50;
+    cursor: default;
+  }
+
+  .breadcrumb-separator {
+    color: #bdc3c7;
+  }
+
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: #7f8c8d;
+    grid-column: 1 / -1;
+  }
+
+  .error {
+    text-align: center;
+    padding: 40px;
+    color: #e74c3c;
+    grid-column: 1 / -1;
+  }
+
+  .slide-image {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+
+  .slide-placeholder {
+    width: 100%;
+    height: 200px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 4em;
+    margin-bottom: 16px;
+  }
+</style>
+
+<script>
+  const API_KEY = 'secret';
+  const API_BASE = '/api/v1';
+
+  // État de l'application
+  let currentView = 'folders';
+  let currentFolder = null;
+  let currentPresentation = null;
+
+  // Fonction pour faire des requêtes API
+  async function fetchAPI(endpoint) {
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+      headers: {
+        'Authorization': `ApiKey ${API_KEY}`
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Erreur lors de la récupération des données');
+    }
+    
+    return response.json();
+  }
+
+  // Afficher les folders
+  async function showFolders() {
+    currentView = 'folders';
+    currentFolder = null;
+    currentPresentation = null;
+    
+    const container = document.getElementById('folders-container');
+    container.innerHTML = '<div class="loading">Chargement des dossiers...</div>';
+
+    try {
+      const data = await fetchAPI('/folder?all=1');
+      
+      if (data.results.length === 0) {
+        container.innerHTML = '<div class="error">Aucun dossier trouvé. Créez-en un dans l\'admin !</div>';
+        return;
+      }
+
+      container.innerHTML = data.results.map(folder => `
+        <div class="card" onclick="showPresentations('${folder._id}', '${escapeHtml(folder.title)}')">
+          <div class="card-icon">📁</div>
+          <h2>${escapeHtml(folder.title)}</h2>
+          ${folder.description ? `<p>${escapeHtml(folder.description)}</p>` : ''}
+          <span class="count">${folder._presentations?.length || 0} présentation(s)</span>
+        </div>
+      `).join('');
+    } catch (error) {
+      container.innerHTML = '<div class="error">Erreur lors du chargement des dossiers</div>';
+      console.error(error);
+    }
+  }
+
+  // Afficher les presentations d'un folder
+  async function showPresentations(folderId, folderTitle) {
+    currentView = 'presentations';
+    currentFolder = { id: folderId, title: folderTitle };
+    
+    const container = document.getElementById('folders-container');
+    container.innerHTML = `
+      <div class="breadcrumb" style="grid-column: 1 / -1;">
+        <span class="breadcrumb-item" onclick="showFolders()">📁 Dossiers</span>
+        <span class="breadcrumb-separator">›</span>
+        <span class="breadcrumb-item active">${escapeHtml(folderTitle)}</span>
+      </div>
+      <div class="loading">Chargement des présentations...</div>
+    `;
+
+    try {
+      const data = await fetchAPI(`/folder/${folderId}?all=1`);
+      const presentations = data._presentations || [];
+
+      if (presentations.length === 0) {
+        container.innerHTML = `
+          <div class="breadcrumb" style="grid-column: 1 / -1;">
+            <span class="breadcrumb-item" onclick="showFolders()">📁 Dossiers</span>
+            <span class="breadcrumb-separator">›</span>
+            <span class="breadcrumb-item active">${escapeHtml(folderTitle)}</span>
+          </div>
+          <div class="error">Aucune présentation dans ce dossier</div>
+        `;
+        return;
+      }
+
+      const breadcrumb = `
+        <div class="breadcrumb" style="grid-column: 1 / -1;">
+          <span class="breadcrumb-item" onclick="showFolders()">📁 Dossiers</span>
+          <span class="breadcrumb-separator">›</span>
+          <span class="breadcrumb-item active">${escapeHtml(folderTitle)}</span>
+        </div>
+      `;
+
+      const cards = presentations.map(pres => `
+        <div class="card" onclick="showSlides('${pres._id}', '${escapeHtml(pres.title)}')">
+          <div class="card-icon">📊</div>
+          <h2>${escapeHtml(pres.title)}</h2>
+          ${pres.description ? `<p>${escapeHtml(pres.description)}</p>` : ''}
+          <span class="count">${pres._slides?.length || 0} slide(s)</span>
+        </div>
+      `).join('');
+
+      container.innerHTML = breadcrumb + cards;
+    } catch (error) {
+      container.innerHTML = '<div class="error">Erreur lors du chargement des présentations</div>';
+      console.error(error);
+    }
+  }
+
+  // Afficher les slides d'une presentation
+  async function showSlides(presentationId, presentationTitle) {
+    currentView = 'slides';
+    currentPresentation = { id: presentationId, title: presentationTitle };
+    
+    const container = document.getElementById('folders-container');
+    container.innerHTML = `
+      <div class="breadcrumb" style="grid-column: 1 / -1;">
+        <span class="breadcrumb-item" onclick="showFolders()">📁 Dossiers</span>
+        <span class="breadcrumb-separator">›</span>
+        <span class="breadcrumb-item" onclick="showPresentations('${currentFolder.id}', '${escapeHtml(currentFolder.title)}')">${escapeHtml(currentFolder.title)}</span>
+        <span class="breadcrumb-separator">›</span>
+        <span class="breadcrumb-item active">${escapeHtml(presentationTitle)}</span>
+      </div>
+      <div class="loading">Chargement des slides...</div>
+    `;
+
+    try {
+      const data = await fetchAPI(`/presentation/${presentationId}?all=1`);
+      const slides = data._slides || [];
+
+      if (slides.length === 0) {
+        container.innerHTML = `
+          <div class="breadcrumb" style="grid-column: 1 / -1;">
+            <span class="breadcrumb-item" onclick="showFolders()">📁 Dossiers</span>
+            <span class="breadcrumb-separator">›</span>
+            <span class="breadcrumb-item" onclick="showPresentations('${currentFolder.id}', '${escapeHtml(currentFolder.title)}')">${escapeHtml(currentFolder.title)}</span>
+            <span class="breadcrumb-separator">›</span>
+            <span class="breadcrumb-item active">${escapeHtml(presentationTitle)}</span>
+          </div>
+          <div class="error">Aucun slide dans cette présentation</div>
+        `;
+        return;
+      }
+
+      const breadcrumb = `
+        <div class="breadcrumb" style="grid-column: 1 / -1;">
+          <span class="breadcrumb-item" onclick="showFolders()">📁 Dossiers</span>
+          <span class="breadcrumb-separator">›</span>
+          <span class="breadcrumb-item" onclick="showPresentations('${currentFolder.id}', '${escapeHtml(currentFolder.title)}')">${escapeHtml(currentFolder.title)}</span>
+          <span class="breadcrumb-separator">›</span>
+          <span class="breadcrumb-item active">${escapeHtml(presentationTitle)}</span>
+        </div>
+      `;
+
+      const cards = slides.map(slide => `
+        <div class="card" style="cursor: default;">
+          <div class="card-icon">📄</div>
+          ${slide.image ? 
+            `<img src="${slide.image.attachment._urls['one-half']}" alt="${escapeHtml(slide.title)}" class="slide-image">` 
+            : '<div class="slide-placeholder">📄</div>'
+          }
+          <h2>${escapeHtml(slide.title)}</h2>
+        </div>
+      `).join('');
+
+      container.innerHTML = breadcrumb + cards;
+    } catch (error) {
+      container.innerHTML = '<div class="error">Erreur lors du chargement des slides</div>';
+      console.error(error);
+    }
+  }
+
+  // Utilitaire pour échapper le HTML
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // Charger les folders au démarrage
+  document.addEventListener('DOMContentLoaded', showFolders);
+</script>
+{% endblock %}
