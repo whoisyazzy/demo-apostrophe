@@ -88,7 +88,7 @@ export default {
                               const img = item._image[0];
                               contenuStructure.push({
                                 type: 'image',
-                                _id: img._id,
+                                id: img._id,
                                 url: self.apos.attachment.url(img, { size: 'full' }),
                                 thumbnail: self.apos.attachment.url(img, { size: 'one-third' }),
                                 alt: img.alt || img.title || ''
@@ -98,12 +98,12 @@ export default {
                         }
                         
                         slides.push({
-                          _id: fullSlide._id,
-                          title: fullSlide.title,
-                          contenu: contenuStructure,  // ← Maintenant c'est un tableau structuré
+                          id: fullSlide._id,
+                          slide_title: fullSlide.title,
+                          slide_content: contenuStructure,  // ← Maintenant c'est un tableau structuré
                           image: fullSlide.image ? {
-                            _id: fullSlide.image._id,
-                            _url: self.apos.attachment.url(fullSlide.image, { size: 'full' }),
+                            id: fullSlide.image._id,
+                            url: self.apos.attachment.url(fullSlide.image, { size: 'full' }),
                             thumbnail: self.apos.attachment.url(fullSlide.image, { size: 'one-third' })
                           } : null
                         });
@@ -112,9 +112,9 @@ export default {
                   }
                   
                   presentations.push({
-                    _id: fullPres._id,
-                    title: fullPres.title,
-                    description: fullPres.description,
+                    id: fullPres._id,
+                    presentation_title: fullPres.title,
+                    presentation_description: fullPres.description,
                     slides: slides
                   });
                 }
@@ -122,9 +122,9 @@ export default {
             }
             
             result.push({
-              _id: folder._id,
-              title: folder.title,
-              description: folder.description,
+              id: folder._id,
+              folder_title: folder.title,
+              folder_description: folder.description,
               presentations: presentations
             });
           }
@@ -179,7 +179,7 @@ export default {
                             const img = item._image[0];
                             contenuStructure.push({
                               type: 'image',
-                              _id: img._id,
+                              id: img._id,
                               url: self.apos.attachment.url(img, { size: 'full' }),
                               thumbnail: self.apos.attachment.url(img, { size: 'one-third' }),
                               alt: img.alt || img.title || ''
@@ -189,12 +189,12 @@ export default {
                       }
                       
                       slides.push({
-                        _id: fullSlide._id,
-                        title: fullSlide.title,
-                        contenu: contenuStructure,
+                        id: fullSlide._id,
+                        slide_title: fullSlide.title,
+                        slide_content: contenuStructure,
                         image: fullSlide.image ? {
-                          _id: fullSlide.image._id,
-                          _url: self.apos.attachment.url(fullSlide.image, { size: 'full' }),
+                          id: fullSlide.image._id,
+                          url: self.apos.attachment.url(fullSlide.image, { size: 'full' }),
                           thumbnail: self.apos.attachment.url(fullSlide.image, { size: 'one-third' })
                         } : null
                       });
@@ -203,9 +203,9 @@ export default {
                 }
                 
                 presentations.push({
-                  _id: fullPres._id,
-                  title: fullPres.title,
-                  description: fullPres.description,
+                  id: fullPres._id,
+                  presentation_title: fullPres.title,
+                  presentation_description: fullPres.description,
                   slides: slides
                 });
               }
@@ -213,9 +213,9 @@ export default {
           }
 
           return {
-            _id: folder._id,
-            title: folder.title,
-            description: folder.description,
+            id: folder._id,
+            folder_title: folder.title,
+            folder_description: folder.description,
             presentations: presentations
           };
         }
