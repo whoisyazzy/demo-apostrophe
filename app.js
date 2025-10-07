@@ -8,7 +8,7 @@ apostrophe({
     // otherwise default to the local MongoDB used during development.
     '@apostrophecms/db': {
       options: {
-        uri: 'mongodb://root:example@localhost:27017/apos-demo?authSource=admin'
+        uri: 'mongodb://mongo:sbVOijlcowCaARYUBroUneYcCWvvzVXb@mongodb.railway.internal:27017'
       }
     },
     '@apostrophecms/admin-bar': {
